@@ -1,9 +1,9 @@
 import { Notification } from '../types';
+import { computeScoreSync } from './priorityCalculator';
 
 /**
- * Computes priority score for a notification.
- * To be fully implemented in Prompt 4.
+ * Wrapper utility for computeScoreSync.
  */
 export function computeScore(notification: Notification): number {
-  return 0;
+  return computeScoreSync(notification);
 }
