@@ -10,7 +10,11 @@ import {
   Typography,
   Card,
   CardContent,
-  Chip
+  Chip,
+  FormControl,
+  Select,
+  MenuItem,
+  InputLabel
 } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
@@ -30,10 +34,11 @@ const typeColors: Record<string, "primary" | "secondary" | "success" | "warning"
 export function NotificationsPage() {
   const [filter, setFilter] = useState<string>("All");
   const [page, setPage] = useState<number>(1);
+  const [limit, setLimit] = useState<number>(10);
 
   const { notifications, totalPages, loading, error } = useNotifications({
     page,
-    limit: 10,
+    limit,
     type: filter,
   });
 
@@ -58,6 +63,13 @@ export function NotificationsPage() {
     setPage(newPage);
   };
 
+  const handleLimitChange = (event: any) => {
+    const newLimit = Number(event.target.value);
+    Log('NotificationsPage', 'info', 'page', `Page limit changed from ${limit} to ${newLimit}`).catch(() => {});
+    setLimit(newLimit);
+    setPage(1);
+  };
+
   const handleCardClick = (id: string) => {
     markAsViewed(id);
   };
@@ -67,13 +79,30 @@ export function NotificationsPage() {
 
   return (
     <Box sx={{ maxWidth: 720, mx: "auto", px: { xs: 1, sm: 2 }, py: 4 }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <Badge badgeContent={unreadCount} color="error" max={99}>
-          <NotificationsIcon sx={{ fontSize: 32, color: 'primary.main' }} />
-        </Badge>
-        <Typography variant="h4" fontWeight={800} color="text.primary">
-          Notifications
-        </Typography>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={3} flexWrap="wrap" gap={2}>
+        <Stack direction="row" alignItems="center" spacing={1.5}>
+          <Badge badgeContent={unreadCount} color="error" max={99}>
+            <NotificationsIcon sx={{ fontSize: 32, color: 'primary.main' }} />
+          </Badge>
+          <Typography variant="h4" fontWeight={800} color="text.primary">
+            Notifications
+          </Typography>
+        </Stack>
+
+        <FormControl size="small" sx={{ minWidth: 120 }}>
+          <InputLabel id="limit-select-label">Per Page</InputLabel>
+          <Select
+            labelId="limit-select-label"
+            value={limit}
+            label="Per Page"
+            onChange={handleLimitChange}
+            sx={{ borderRadius: 2 }}
+          >
+            <MenuItem value={5}>5 per page</MenuItem>
+            <MenuItem value={10}>10 per page</MenuItem>
+            <MenuItem value={20}>20 per page</MenuItem>
+          </Select>
+        </FormControl>
       </Stack>
 
       <Divider sx={{ mb: 3 }} />
