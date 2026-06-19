@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
   AppBar,
@@ -14,12 +14,17 @@ import {
   ListItemText,
   Toolbar,
   Typography,
-  Button
+  Button,
+  Badge
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import InboxIcon from '@mui/icons-material/Inbox';
 import BarChartIcon from '@mui/icons-material/BarChart';
+
+import { useNotifications } from '../hooks/useNotifications';
+import { useViewedNotifications } from '../hooks/useViewedNotifications';
+import { Log } from '../utils/logger';
 
 const drawerWidth = 240;
 
@@ -28,20 +33,46 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Load notifications to calculate global unread badge count
+  const { notifications } = useNotifications({ page: 1, limit: 100, type: 'All' });
+  const { viewedIds } = useViewedNotifications();
+
+  // Log route load and changes
+  useEffect(() => {
+    Log('Layout', 'info', 'middleware', `Route loaded/changed: ${location.pathname}`).catch(() => {});
+  }, [location.pathname]);
+
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
   };
 
+  const unreadCount = notifications.filter(n => !viewedIds.has(n.ID)).length;
+
   const navItems = [
-    { text: 'Notifications', path: '/notifications', icon: <NotificationsIcon /> },
-    { text: 'Priority Inbox', path: '/priority', icon: <InboxIcon /> },
-    { text: 'Analytics', path: '/analytics', icon: <BarChartIcon /> }
+    { 
+      text: 'Notifications', 
+      path: '/notifications', 
+      icon: <NotificationsIcon />, 
+      badge: unreadCount 
+    },
+    { 
+      text: 'Priority Inbox', 
+      path: '/priority', 
+      icon: <InboxIcon />, 
+      badge: 0 // Priority page has its own inner badges
+    },
+    { 
+      text: 'Analytics', 
+      path: '/analytics', 
+      icon: <BarChartIcon />, 
+      badge: 0 
+    }
   ];
 
   const drawer = (
     <Box onClick={handleDrawerToggle} sx={{ textAlign: 'center' }}>
-      <Typography variant="h6" sx={{ my: 2, fontWeight: 700 }}>
-        AffordMed
+      <Typography variant="h6" sx={{ my: 2, fontWeight: 800, color: 'primary.main' }}>
+        AffordMed Dashboard
       </Typography>
       <Divider />
       <List>
@@ -51,7 +82,15 @@ export function Layout() {
               onClick={() => navigate(item.path)}
               selected={location.pathname === item.path}
             >
-              <ListItemIcon>{item.icon}</ListItemIcon>
+              <ListItemIcon>
+                {item.badge > 0 ? (
+                  <Badge badgeContent={item.badge} color="error">
+                    {item.icon}
+                  </Badge>
+                ) : (
+                  item.icon
+                )}
+              </ListItemIcon>
               <ListItemText primary={item.text} />
             </ListItemButton>
           </ListItem>
@@ -77,7 +116,7 @@ export function Layout() {
           <Typography
             variant="h6"
             component="div"
-            sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', fontWeight: 700 }}
+            sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', fontWeight: 800, letterSpacing: 0.5 }}
           >
             AffordMed Evaluation
           </Typography>
@@ -87,13 +126,22 @@ export function Layout() {
                 key={item.text}
                 color="inherit"
                 onClick={() => navigate(item.path)}
-                startIcon={item.icon}
+                startIcon={
+                  item.badge > 0 ? (
+                    <Badge badgeContent={item.badge} color="error" variant="dot">
+                      {item.icon}
+                    </Badge>
+                  ) : (
+                    item.icon
+                  )
+                }
                 sx={{
                   mx: 1,
                   textTransform: 'none',
                   borderBottom: location.pathname === item.path ? '2px solid white' : 'none',
                   borderRadius: 0,
-                  pb: 0.5
+                  pb: 0.5,
+                  fontWeight: location.pathname === item.path ? 700 : 500
                 }}
               >
                 {item.text}
@@ -108,7 +156,7 @@ export function Layout() {
           open={mobileOpen}
           onClose={handleDrawerToggle}
           ModalProps={{
-            keepMounted: true, // Better open performance on mobile.
+            keepMounted: true,
           }}
           sx={{
             display: { xs: 'block', sm: 'none' },
@@ -122,7 +170,7 @@ export function Layout() {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
+          p: { xs: 2, sm: 3 },
           width: { sm: `calc(100% - ${drawerWidth}px)` },
           mt: 8
         }}
