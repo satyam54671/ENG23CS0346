@@ -15,7 +15,8 @@ import {
   Toolbar,
   Typography,
   Button,
-  Badge
+  Badge,
+  TextField
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import NotificationsIcon from '@mui/icons-material/Notifications';
@@ -37,10 +38,18 @@ export function Layout() {
   const { notifications } = useNotifications({ page: 1, limit: 100, type: 'All' });
   const { viewedIds } = useViewedNotifications();
 
+  const [tokenInput, setTokenInput] = useState(localStorage.getItem('auth_token') || '');
+
   // Log route load and changes
   useEffect(() => {
     Log('Layout', 'info', 'middleware', `Route loaded/changed: ${location.pathname}`).catch(() => {});
   }, [location.pathname]);
+
+  const handleTokenSave = () => {
+    localStorage.setItem('auth_token', tokenInput.trim());
+    Log('Layout', 'info', 'auth', 'Bearer token updated and saved in localStorage').catch(() => {});
+    window.location.reload(); // Reload page to fetch with new credentials
+  };
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -120,7 +129,32 @@ export function Layout() {
           >
             AffordMed Evaluation
           </Typography>
-          <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <TextField
+              size="small"
+              placeholder="Bearer Token"
+              variant="outlined"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value)}
+              sx={{
+                bgcolor: 'background.paper',
+                borderRadius: 1.5,
+                width: { xs: 120, sm: 160 },
+                '& .MuiInputBase-input': { py: 0.75, px: 1.5, fontSize: '0.85rem' }
+              }}
+            />
+            <Button
+              variant="contained"
+              color="secondary"
+              size="small"
+              onClick={handleTokenSave}
+              sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 1.5 }}
+            >
+              Save
+            </Button>
+          </Box>
+          
+          <Box sx={{ display: { xs: 'none', sm: 'block' }, ml: 2 }}>
             {navItems.map((item) => (
               <Button
                 key={item.text}
