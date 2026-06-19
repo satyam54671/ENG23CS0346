@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Alert,
   Badge,
@@ -8,12 +8,24 @@ import {
   Pagination,
   Stack,
   Typography,
+  Card,
+  CardContent,
+  Chip
 } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 
-import { NotificationCard } from "../components/NotificationCard";
 import { NotificationFilter } from "../components/NotificationFilter";
 import { useNotifications } from "../hooks/useNotifications";
+import { useViewedNotifications } from "../hooks/useViewedNotifications";
+import { Log } from "../utils/logger";
+
+const typeColors: Record<string, "primary" | "secondary" | "success" | "warning" | "default"> = {
+  Placement: "warning",
+  Result: "success",
+  Event: "primary",
+};
 
 export function NotificationsPage() {
   const [filter, setFilter] = useState<string>("All");
@@ -25,24 +37,41 @@ export function NotificationsPage() {
     type: filter,
   });
 
-  const unreadCount = 0;
+  const { viewedIds, markAsViewed } = useViewedNotifications();
+
+  // Log page mount and unmount
+  useEffect(() => {
+    Log('NotificationsPage', 'info', 'page', 'NotificationsPage mounted').catch(() => {});
+    return () => {
+      Log('NotificationsPage', 'info', 'page', 'NotificationsPage unmounted').catch(() => {});
+    };
+  }, []);
 
   const handleFilterChange = (newFilter: string) => {
+    Log('NotificationsPage', 'info', 'page', `Filter changed from ${filter} to ${newFilter}`).catch(() => {});
     setFilter(newFilter);
     setPage(1);
   };
 
   const handlePageChange = (_event: React.ChangeEvent<unknown>, newPage: number) => {
+    Log('NotificationsPage', 'info', 'page', `Pagination changed from ${page} to ${newPage}`).catch(() => {});
     setPage(newPage);
   };
 
+  const handleCardClick = (id: string) => {
+    markAsViewed(id);
+  };
+
+  // Compute unread count in current view
+  const unreadCount = notifications.filter(n => !viewedIds.has(n.ID)).length;
+
   return (
-    <Box sx={{ maxWidth: 720, mx: "auto", px: 2, py: 4 }}>
+    <Box sx={{ maxWidth: 720, mx: "auto", px: { xs: 1, sm: 2 }, py: 4 }}>
       <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <Badge badgeContent={unreadCount} color="primary" max={99}>
-          <NotificationsIcon sx={{ fontSize: 28 }} />
+        <Badge badgeContent={unreadCount} color="error" max={99}>
+          <NotificationsIcon sx={{ fontSize: 32, color: 'primary.main' }} />
         </Badge>
-        <Typography variant="h5" fontWeight={700}>
+        <Typography variant="h4" fontWeight={800} color="text.primary">
           Notifications
         </Typography>
       </Stack>
@@ -54,28 +83,92 @@ export function NotificationsPage() {
       </Box>
 
       {loading && (
-        <Box display="flex" justifyContent="center" py={6}>
-          <CircularProgress />
+        <Box display="flex" justifyContent="center" py={8}>
+          <CircularProgress size={48} />
         </Box>
       )}
 
       {!loading && error && (
-        <Alert severity="error">Failed to load notifications: {error}</Alert>
+        <Alert 
+          severity="error" 
+          icon={<ErrorOutlineIcon />} 
+          sx={{ borderRadius: 2 }}
+        >
+          Failed to load notifications: {error}
+        </Alert>
       )}
 
       {!loading && !error && notifications.length === 0 && (
-        <Alert severity="info">No notifications found.</Alert>
+        <Alert 
+          severity="info" 
+          icon={<InfoOutlinedIcon />} 
+          sx={{ borderRadius: 2 }}
+        >
+          No notifications found in this category.
+        </Alert>
       )}
 
       {!loading && !error && notifications.length > 0 && (
-        <Stack spacing={1.5}>
-          {notifications.map((n) => (
-            <NotificationCard key={n.ID} notification={n} />
-          ))}
+        <Stack spacing={2}>
+          {notifications.map((n) => {
+            const isRead = viewedIds.has(n.ID);
+            return (
+              <Card
+                key={n.ID}
+                onClick={() => handleCardClick(n.ID)}
+                sx={{
+                  cursor: "pointer",
+                  borderRadius: 3,
+                  transition: "all 0.2s ease-in-out",
+                  borderLeft: isRead ? "6px solid #e0e0e0" : "6px solid #1976d2",
+                  backgroundColor: isRead ? "action.hover" : "background.paper",
+                  boxShadow: isRead ? 0 : 2,
+                  "&:hover": {
+                    transform: "translateY(-2px)",
+                    boxShadow: 4,
+                  },
+                }}
+              >
+                <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Chip
+                        label={n.Type}
+                        size="small"
+                        color={typeColors[n.Type] || "default"}
+                        sx={{ fontWeight: 600, borderRadius: 1.5 }}
+                      />
+                      {!isRead && (
+                        <Chip
+                          label="NEW"
+                          size="small"
+                          color="error"
+                          sx={{ height: 20, fontSize: "0.65rem", fontWeight: 800, borderRadius: 1 }}
+                        />
+                      )}
+                    </Stack>
+                    <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                      {new Date(n.Timestamp.replace(" ", "T")).toLocaleString()}
+                    </Typography>
+                  </Stack>
+                  <Typography
+                    variant="body1"
+                    color={isRead ? "text.secondary" : "text.primary"}
+                    sx={{
+                      fontWeight: isRead ? 400 : 600,
+                      wordBreak: "break-word"
+                    }}
+                  >
+                    {n.Message}
+                  </Typography>
+                </CardContent>
+              </Card>
+            );
+          })}
         </Stack>
       )}
 
-      {!loading && totalPages > 1 && (
+      {!loading && !error && totalPages > 1 && (
         <Box display="flex" justifyContent="center" mt={4}>
           <Pagination
             count={totalPages}
@@ -83,6 +176,7 @@ export function NotificationsPage() {
             onChange={handlePageChange}
             color="primary"
             shape="rounded"
+            size="medium"
           />
         </Box>
       )}
